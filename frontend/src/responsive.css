@@ -1,0 +1,44 @@
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.MuiTableContainer-root {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.MuiTable-root {
+  min-width: 680px;
+}
+
+.MuiDialog-paper {
+  max-width: calc(100vw - 16px);
+}
+
+@media (max-width: 600px) {
+  .MuiTableCell-root {
+    padding: 8px;
+  }
+
+  .MuiButton-root {
+    min-height: 38px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .MuiContainer-root,
+  main {
+    font-size: 1.04rem;
+  }
+}

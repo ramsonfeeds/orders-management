@@ -1,0 +1,226 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model attendance_employees {
+  id               Int                @id @default(autoincrement())
+  name             String
+  join_date        DateTime
+  deleted_at       DateTime?
+  created_at       DateTime?          @default(now())
+  updated_at       DateTime?          @default(now())
+  attendance_marks attendance_marks[]
+
+  @@index([join_date, deleted_at], map: "idx_attendance_employees_dates")
+}
+
+model attendance_marks {
+  attendance_date      DateTime
+  employee_id          Int
+  status               String
+  updated_at           DateTime?            @default(now())
+  attendance_employees attendance_employees @relation(fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([attendance_date, employee_id])
+  @@index([attendance_date], map: "idx_attendance_marks_date")
+}
+
+model bag_categories {
+  id                 Int                  @id @default(autoincrement())
+  name               String
+  sort_order         Int?                 @default(0)
+  created_at         DateTime?            @default(now())
+  updated_at         DateTime?            @default(now())
+  bag_category_items bag_category_items[]
+}
+
+model bag_category_items {
+  category_id    Int
+  bag_stock_id   Int
+  bag_stock      bag_stock      @relation(fields: [bag_stock_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bag_categories bag_categories @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([category_id, bag_stock_id])
+}
+
+model bag_stock {
+  id                                       Int                  @id @default(autoincrement())
+  name                                     String
+  product_id                               Int?                 @unique(map: "sqlite_autoindex_bag_stock_1")
+  quantity                                 Int?                 @default(0)
+  min_threshold                            Int?                 @default(100)
+  max_threshold                            Int?                 @default(200)
+  status                                   String?              @default("Available")
+  color_code                               String?
+  created_at                               DateTime?            @default(now())
+  updated_at                               DateTime?            @default(now())
+  bag_category_items                       bag_category_items[]
+  products_bag_stock_product_idToproducts  products?            @relation("bag_stock_product_idToproducts", fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  products_products_bag_type_idTobag_stock products[]           @relation("products_bag_type_idTobag_stock")
+
+  @@index([product_id], map: "idx_bag_stock_product")
+}
+
+model orders {
+  id                 Int                  @id @default(autoincrement())
+  party_id           Int?
+  order_number       String?              @unique(map: "idx_orders_order_number")
+  order_date         DateTime?            @default(dbgenerated("CURRENT_DATE"))
+  order_items        String?
+  status             String?              @default("New")
+  source             String?              @default("Manual")
+  created_at         DateTime?            @default(now())
+  updated_at         DateTime?            @default(now())
+  parties            parties?             @relation(fields: [party_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  production_history production_history[]
+
+  @@index([order_date], map: "idx_orders_date")
+  @@index([party_id], map: "idx_orders_party")
+  @@index([status], map: "idx_orders_status")
+}
+
+model parties {
+  id         Int       @id @default(autoincrement())
+  name       String
+  keywords   String?
+  area       String?
+  created_at DateTime? @default(now())
+  updated_at DateTime? @default(now())
+  orders     orders[]
+}
+
+model production_history {
+  id                 Int       @id @default(autoincrement())
+  factory            String
+  product_id         Int?
+  produced_quantity  Int?      @default(0)
+  delivered_quantity Int?      @default(0)
+  order_id           Int?
+  bags_consumed      Int?      @default(0)
+  notes              String?
+  created_at         DateTime? @default(now())
+  created_by         String?   @default("system")
+  orders             orders?   @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  products           products? @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([factory], map: "idx_ph_factory")
+  @@index([created_at], map: "idx_ph_date")
+  @@index([factory], map: "idx_production_history_factory")
+  @@index([created_at], map: "idx_production_history_date")
+}
+
+model products {
+  id                                        Int                  @id @default(autoincrement())
+  name                                      String
+  keywords                                  String?
+  weight_per_bag_kg                         Float?               @default(50)
+  bag_type_id                               Int?
+  is_active                                 Boolean?             @default(true)
+  sort_order                                Int?                 @default(0)
+  created_at                                DateTime?            @default(now())
+  updated_at                                DateTime?            @default(now())
+  price_per_unit                            Float?               @default(0)
+  name_tamil                                String?
+  name_english                              String?
+  bag_stock_bag_stock_product_idToproducts  bag_stock?           @relation("bag_stock_product_idToproducts")
+  production_history                        production_history[]
+  bag_stock_products_bag_type_idTobag_stock bag_stock?           @relation("products_bag_type_idTobag_stock", fields: [bag_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  stock                                     stock[]
+
+  @@index([name_english], map: "idx_products_name_english")
+  @@index([name_tamil], map: "idx_products_name_tamil")
+}
+
+model raw_material_inward {
+  id                 Int                 @id @default(autoincrement())
+  raw_material_id    Int?
+  factory            String              @default("R")
+  name               String
+  bags               Int?                @default(0)
+  supplier           String?
+  purchase_rate      Float?              @default(0)
+  qualities          String?
+  notes              String?
+  created_at         DateTime?           @default(now())
+  raw_material_stock raw_material_stock? @relation(fields: [raw_material_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([factory, created_at], map: "idx_rm_inward_factory_date")
+}
+
+model raw_material_stock {
+  id                  Int                   @id @default(autoincrement())
+  name                String
+  quantity            Int?                  @default(0)
+  unit                String?               @default("kg")
+  min_threshold       Int?                  @default(0)
+  supplier            String?
+  notes               String?
+  created_at          DateTime?             @default(now())
+  updated_at          DateTime?             @default(now())
+  factory             String                @default("R")
+  purchase_rate       Float?                @default(0)
+  qualities           String?
+  raw_material_inward raw_material_inward[]
+
+  @@index([factory, name], map: "idx_rm_factory_name")
+}
+
+model stock {
+  id                   Int       @id @default(autoincrement())
+  product_id           Int?
+  factory              String
+  quantity             Int?      @default(0)
+  last_production_date DateTime?
+  last_delivery_date   DateTime?
+  sort_order           Int?      @default(0)
+  created_at           DateTime? @default(now())
+  updated_at           DateTime? @default(now())
+  products             products? @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([product_id, factory], map: "sqlite_autoindex_stock_1")
+  @@index([factory, product_id], map: "idx_stock_factory")
+  @@index([product_id], map: "idx_stock_product")
+}
+
+model stock_adjustments {
+  id                Int       @id @default(autoincrement())
+  stock_type        String?
+  item_id           Int?
+  previous_quantity Int?
+  new_quantity      Int?
+  reason            String?
+  adjusted_by       String?   @default("system")
+  created_at        DateTime? @default(now())
+}
+
+model users {
+  id            Int       @id @default(autoincrement())
+  email         String    @unique(map: "sqlite_autoindex_users_1")
+  password_hash String
+  name          String?
+  created_at    DateTime? @default(now())
+  updated_at    DateTime? @default(now())
+  role          String    @default("user")
+  status        String    @default("pending")
+  approved_at   DateTime?
+  approved_by   Int?
+  rejected_at   DateTime?
+  rejected_by   Int?
+
+  @@index([status, role], map: "idx_users_status_role")
+}
+
+model wage_entries {
+  wage_date  String @id
+  forms      String
+  amounts    String
+  finals     String
+  created_at DateTime? @default(now())
+  updated_at DateTime? @default(now())
+
+}

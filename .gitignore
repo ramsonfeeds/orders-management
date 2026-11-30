@@ -1,0 +1,13 @@
+**/node_modules/
+frontend/build/
+**/.env
+**/.env.local
+**/.env.*.local
+backend/database/*.db
+backend/database/*.db-wal
+backend/database/*.db-shm
+backend-git-initialization-backup/
+backend/prisma/*.db
+backend/prisma/*.db-journal
+backend/generated/
+.pg-test/

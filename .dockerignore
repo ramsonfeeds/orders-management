@@ -1,0 +1,8 @@
+**/node_modules
+**/.env*
+**/.git
+frontend/build
+backend/database
+backend/generated
+backend-git-initialization-backup
+.pg-test
