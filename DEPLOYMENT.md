@@ -18,16 +18,17 @@ cd ../backend && npm ci && npm start
    python scripts/backup-sqlite.py database/orders.db database/orders-backup.db
    ```
 
-2. Create a new, empty Neon PostgreSQL database. Set `NEON_DATABASE_URL` to its connection string in your shell or a private `backend/.env.neon.local` file. Never commit the URL. For a private file, set `NEON_ENV_FILE=.env.neon.local` when running the import; set `NEON_DATABASE_URL` in the shell for the Prisma migration command. Run the migration and one-time data import from the backend directory:
+2. Create a new, empty Neon PostgreSQL database. Put `NEON_DATABASE_URL` in the Git ignored `backend/.env.neon.local` file. Never commit the URL. Run the schema migration and one-time import from the backend directory:
 
    ```bash
-   npx prisma migrate deploy --schema prisma/neon.prisma
-   node scripts/migrate-sqlite-to-neon.js database/orders-backup.db
+   node scripts/prepare-neon.js database/orders-backup.db
    ```
 
    The import refuses to write into any nonempty application table, copies all 15 tables in one transaction, checks row counts, and resets ID sequences. A failed import rolls back. Do not use `prisma migrate reset` or `prisma db push` on existing data.
 
 3. Start the backend with `NEON_DATABASE_URL` and check `/api/health`, products, orders, stock, and wage before routing users to it. Retain the SQLite backup until the new deployment has been verified.
+
+`node scripts/check-neon-target.js` prints target table counts without displaying the connection string. With the backend running locally on port 5098, `node scripts/verify-neon-api.js` checks the main API reads without changing data.
 
 Existing administrator roles are copied from SQLite. For a fresh database or an administrator password recovery, run `node scripts/set-admin-password.js` locally with `NEON_DATABASE_URL`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` set privately in the shell. The password must have at least 12 characters. The public API has no unauthenticated password reset endpoint.
 
