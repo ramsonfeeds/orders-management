@@ -1,49 +1,43 @@
-# Deployment and data migration
+# Deployment
 
-## Local development
+## Database
 
-The current SQLite file remains available for local use. `DATABASE_PATH` selects that file, defaulting to `backend/database/orders.db`. Both local access and Neon access use Prisma. Set `NEON_DATABASE_URL` only when you want the application to use PostgreSQL.
+The backend uses Supabase PostgreSQL for normal operation. Set `SUPABASE_DATABASE_URL` to the project's **Session pooler** connection string on the backend. Use the same database for local development and deployment if you expect data created in either place to appear in both. Never commit the URL.
+
+The backend refuses to start without `SUPABASE_DATABASE_URL`. An isolated local SQLite database is available only when `DATABASE_MODE=sqlite` and `NODE_ENV` is not `production`. The health endpoint reports the active database provider at `/api/health`.
+
+Apply PostgreSQL migrations before starting a new deployment:
 
 ```bash
-cd frontend && npm ci && npm run build
-cd ../backend && npm ci && npm start
+cd backend
+npm ci
+npm run db:migrate:supabase
+npm start
 ```
 
-## Move the existing data to Neon
-
-1. Stop writes to the old app and create a consistent SQLite backup. The backup includes pending WAL changes. Keep an offline copy.
-
-   ```bash
-   cd backend
-   python scripts/backup-sqlite.py database/orders.db database/orders-backup.db
-   ```
-
-2. Create a new, empty Neon PostgreSQL database. Put `NEON_DATABASE_URL` in the Git ignored `backend/.env.neon.local` file. Never commit the URL. Run the schema migration and one-time import from the backend directory:
-
-   ```bash
-   node scripts/prepare-neon.js database/orders-backup.db
-   ```
-
-   The import refuses to write into any nonempty application table, copies all 15 tables in one transaction, checks row counts, and resets ID sequences. A failed import rolls back. Do not use `prisma migrate reset` or `prisma db push` on existing data.
-
-3. Start the backend with `NEON_DATABASE_URL` and check `/api/health`, products, orders, stock, and wage before routing users to it. Retain the SQLite backup until the new deployment has been verified.
-
-`node scripts/check-neon-target.js` prints target table counts without displaying the connection string. With the backend running locally on port 5098, `node scripts/verify-neon-api.js` checks the main API reads without changing data.
-
-Existing administrator roles are copied from SQLite. For a fresh database or an administrator password recovery, run `node scripts/set-admin-password.js` locally with `NEON_DATABASE_URL`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` set privately in the shell. The password must have at least 12 characters. The public API has no unauthenticated password reset endpoint.
+The Render Blueprint applies migrations during the API build. Existing data was reconciled from the local SQLite database into Supabase in December 2026; the historical backups and migration scripts are retained outside Git in `legacy_archive/`.
 
 ## Render
 
-`render.yaml` defines a free Node web service for the API and a static site for React. Supply the following private Blueprint variables:
+`render.yaml` defines a Node API service and a React static site. Configure these private values in the Render dashboard:
 
 | Service | Variable | Value |
 | --- | --- | --- |
-| API | `NEON_DATABASE_URL` | Neon PostgreSQL connection string |
-| API | `FRONTEND_URL` | Exact public frontend origin, for example `https://your-site.onrender.com` |
-| Static site | `REACT_APP_API_URL` | Public API URL including `/api`, for example `https://your-api.onrender.com/api` |
+| API | `SUPABASE_DATABASE_URL` | Supabase Session pooler PostgreSQL URL |
+| API | `TELEGRAM_BOT_TOKEN` | Bot token, only on this API service |
+| API | `FRONTEND_URL` | Exact public frontend origin |
+| Static site | `REACT_APP_API_URL` | Public API URL ending in `/api` |
 
-The Blueprint generates `JWT_SECRET`. It runs `prisma migrate deploy` during the API build because Render free web services do not support a pre-deploy command. Import the existing data into Neon before exposing the service to users. The frontend's React Router paths use a static site rewrite to `/index.html`.
+The Blueprint generates `JWT_SECRET`. Verify `/api/health` returns `"database":"supabase"` after deploying. Existing Render services must also have `SUPABASE_DATABASE_URL` set in their dashboard environment; changing `render.yaml` locally does not update a running service by itself.
+
+## Telegram
+
+On Render, the API uses `RENDER_EXTERNAL_URL` to register `https://<api-host>/api/telegram/webhook` with Telegram. It does not poll `getUpdates`. The webhook checks Telegram's secret header before processing an update. Do not run a separate polling bot with the same token.
+
+For another HTTPS host, set `TELEGRAM_WEBHOOK_BASE_URL` to that host's origin. Local polling is disabled unless `TELEGRAM_POLLING_ENABLED=true`; use it only when no webhook or other poller owns the token.
+
+Render's free web service sleeps after 15 minutes without inbound traffic. A Telegram update wakes it, so the first bot response can be delayed. Use an always-on plan for consistently quick responses.
 
 ## Docker
 
-The Dockerfile builds the frontend and backend into one service. It defaults to a persistent local SQLite file at `/data/orders.db`; mount `/data` when using that mode. For Neon, set `NEON_DATABASE_URL` and run the Prisma migration/import before starting the container.
+The Docker image requires `SUPABASE_DATABASE_URL` at runtime and runs migrations before starting the API. `JWT_SECRET`, `TELEGRAM_BOT_TOKEN`, and `FRONTEND_URL` should also be supplied as environment variables for the deployed service.

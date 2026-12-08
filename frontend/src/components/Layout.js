@@ -26,7 +26,6 @@ import {
   Factory as FactoryIcon,
   ShoppingBag as BagStockIcon,
   Build as ProductionIcon,
-  Category as RawMaterialIcon,
   ReceiptLong as RateIcon,
   Payments as WageIcon,
   AdminPanelSettings as UsersIcon,
@@ -49,14 +48,15 @@ function Layout({ children, user, onLogout }) {
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
     { text: 'Orders', icon: <OrdersIcon />, path: '/orders' },
-    { text: 'Production', icon: <ProductionIcon />, path: '/production' },
+    ...(user?.role !== 'user' ? [{ text: 'Production', icon: <ProductionIcon />, path: '/production' }] : []),
+    ...(user?.role !== 'user' ? [{ text: 'Wage', icon: <WageIcon />, path: '/wage' }] : []),
     { text: 'Factory Stock', icon: <FactoryIcon />, path: '/factory-stock' },
     { text: 'Bag Stock', icon: <BagStockIcon />, path: '/bag-stock' },
-    { text: 'Products', icon: <ProductsIcon />, path: '/products' },
-    { text: 'Raw Materials', icon: <RawMaterialIcon />, path: '/raw-materials' },
-    { text: 'Wage', icon: <WageIcon />, path: '/wage' },
-    { text: 'Rate', icon: <RateIcon />, path: '/rate' },
-    { text: 'Parties', icon: <PartiesIcon />, path: '/parties' },
+    ...(user?.role !== 'user' ? [{ text: 'Rate', icon: <RateIcon />, path: '/rate' }] : []),
+    ...(user?.role === 'superadmin' ? [
+      { text: 'Products', icon: <ProductsIcon />, path: '/products' },
+      { text: 'Parties', icon: <PartiesIcon />, path: '/parties' },
+    ] : []),
     ...(user?.role === 'superadmin' ? [{ text: 'Users', icon: <UsersIcon />, path: '/users' }] : []),
   ];
 

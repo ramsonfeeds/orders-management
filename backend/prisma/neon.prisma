@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("NEON_DATABASE_URL")
+  url      = env("SUPABASE_DATABASE_URL")
 }
 
 model attendance_employees {
@@ -73,6 +73,7 @@ model orders {
   order_number       String?              @unique(map: "idx_orders_order_number")
   order_date         DateTime?            @default(dbgenerated("CURRENT_DATE"))
   order_items        String?
+  location           String?
   status             String?              @default("New")
   source             String?              @default("Manual")
   created_at         DateTime?            @default(now())

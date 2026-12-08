@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -46,7 +46,6 @@ function Rate() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-  const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
     fetchDefaults();
@@ -66,14 +65,15 @@ function Rate() {
   };
 
   const filteredRows = useMemo(() => {
-    if (!deferredSearch) return rows;
-    const term = deferredSearch.toLowerCase();
+    if (!search.trim()) return rows;
+    const term = search.trim().toLowerCase();
     return rows.filter((row) =>
       [row.product_name, row.name_tamil, row.name_english]
         .filter(Boolean)
         .some((value) => value.toLowerCase().includes(term))
     );
-  }, [rows, deferredSearch]);
+  }, [rows, search]);
+  const rowIndexById = useMemo(() => new Map(rows.map((row, index) => [row.product_id, index])), [rows]);
 
   const outputRows = useMemo(
     () =>
@@ -200,8 +200,8 @@ function Rate() {
                     </TableCell>
                   </TableRow>
                 )}
-                {filteredRows.map((row) => {
-                  const actualIndex = rows.findIndex((item) => item.product_id === row.product_id);
+                {!loading && filteredRows.map((row) => {
+                  const actualIndex = rowIndexById.get(row.product_id);
                   return (
                     <TableRow key={row.product_id}>
                       <TableCell>
@@ -242,7 +242,7 @@ function Rate() {
 
         <Grid item xs={12} lg={6}>
           <Typography variant="h6" gutterBottom>Export Preview</Typography>
-          <Box sx={{ overflowX: 'auto', pb: 2 }}>
+          <Box sx={{ pb: 2, width: '100%' }}>
           <Box id="rate-export-sheet" sx={exportCardSx}>
             <Box sx={{ px: 3, pb: 1, textAlign: 'center' }}>
               <Box
@@ -253,7 +253,7 @@ function Rate() {
               />
             </Box>
 
-            <TableContainer sx={{ px: 1 }}>
+            <TableContainer sx={{ px: 1, overflow: 'visible' }}>
               <Table
                 sx={{
                   '& th, & td': {
@@ -265,9 +265,11 @@ function Rate() {
                     backgroundColor: '#2c8fe3',
                     color: '#111111',
                     fontWeight: 700,
-                    whiteSpace: 'nowrap',
+                    whiteSpace: 'normal',
                   },
-                  width: '99%'
+                  width: '99%',
+                  tableLayout: 'fixed',
+                  overflowWrap: 'anywhere',
                 }}
               >
                 <TableHead>
@@ -281,10 +283,10 @@ function Rate() {
                 <TableBody>
                   {outputRows.map((row, index) => (
                     <TableRow key={`${row.product_id}-${index}`}>
-                      <TableCell sx={{ minWidth: 190 }}>{row.product_name}</TableCell>
-                      <TableCell sx={{ minWidth: 110 }}>{row.quantity}</TableCell>
-                      <TableCell sx={{ minWidth: 110 }}>{formatNumber(row.rate)}</TableCell>
-                      <TableCell sx={{ minWidth: 150 }}>{formatNumber(row.amount)}</TableCell>
+                      <TableCell>{row.product_name}</TableCell>
+                      <TableCell>{row.quantity}</TableCell>
+                      <TableCell>{formatNumber(row.rate)}</TableCell>
+                      <TableCell>{formatNumber(row.amount)}</TableCell>
                     </TableRow>
                   ))}
                   <TableRow>

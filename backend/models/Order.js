@@ -3,7 +3,7 @@ const db = require('../config/database');
 
 class Order {
   static create(orderData, callback) {
-    const { party_id, order_items, source = 'Manual' } = orderData;
+    const { party_id, order_items, location = null, source = 'Manual' } = orderData;
     
     // Generate order number (e.g., ORD-20250216-001)
     const date = new Date();
@@ -14,9 +14,9 @@ class Order {
     const randomNum = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
     const orderNumber = `ORD-${dateStr}-${randomNum}`;
     
-    const sql = `INSERT INTO orders (party_id, order_number, order_items, source) VALUES (?, ?, ?, ?)`;
+    const sql = `INSERT INTO orders (party_id, order_number, order_items, location, source) VALUES (?, ?, ?, ?, ?)`;
     
-    db.run(sql, [party_id, orderNumber, JSON.stringify(order_items), source], function(err) {
+    db.run(sql, [party_id, orderNumber, JSON.stringify(order_items), location, source], function(err) {
       if (err) {
         console.error('Error creating order:', err);
         return callback(err);

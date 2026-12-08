@@ -293,7 +293,8 @@ function Wage() {
           <Card>
             <CardContent>
               <Typography variant="h6" gutterBottom>Production Used</Typography>
-              <Table size="small">
+              <TableContainer sx={{ width: '100%' }}>
+              <Table size="small" sx={{ '& th, & td': { px: 1, py: 0.75 }, '& th': { fontWeight: 700, bgcolor: 'action.hover' } }}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Product</TableCell>
@@ -302,6 +303,9 @@ function Wage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
+                  {summaries[factory].length === 0 && (
+                    <TableRow><TableCell colSpan={3} align="center">No production recorded for this date</TableCell></TableRow>
+                  )}
                   {summaries[factory].map((row) => (
                     <TableRow key={row.product_id}>
                       <TableCell>{row.product_name}</TableCell>
@@ -311,6 +315,7 @@ function Wage() {
                   ))}
                 </TableBody>
               </Table>
+              </TableContainer>
             </CardContent>
           </Card>
         </Grid>

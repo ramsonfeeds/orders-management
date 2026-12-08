@@ -9,12 +9,14 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: NEON_DATABASE_URL
+      - key: SUPABASE_DATABASE_URL
         sync: false
       - key: FRONTEND_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
   - type: web
     name: orders-management-web
     runtime: static

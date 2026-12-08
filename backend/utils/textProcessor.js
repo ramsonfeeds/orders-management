@@ -15,12 +15,27 @@ class TextProcessor {
       .filter(Boolean);
 
     let customer = '';
+    let location = '';
     const products = [];
     const quantities = [];
 
     lines.forEach((line, index) => {
+      if (/^(location|shop|branch)\s*[:\-]/i.test(line)) {
+        location = line.replace(/^(location|shop|branch)\s*[:\-]\s*/i, '').trim();
+        return;
+      }
       if (!customer && /^(customer|party)[:\s-]*/i.test(line)) {
         customer = line.replace(/^(customer|party)[:\s-]*/i, '').trim();
+        return;
+      }
+
+      if (/^products?\s*:/i.test(line)) {
+        products.push(...line.replace(/^products?\s*:\s*/i, '').split(',').map((value) => value.trim()).filter(Boolean));
+        return;
+      }
+
+      if (/^quantit(?:y|ies)\s*:/i.test(line)) {
+        quantities.push(...line.replace(/^quantit(?:y|ies)\s*:\s*/i, '').split(',').map((value) => Number.parseInt(value, 10)).filter((value) => value > 0));
         return;
       }
 
@@ -58,6 +73,7 @@ class TextProcessor {
 
     return {
       customer,
+      location,
       products,
       quantities,
       originalText: text,
@@ -200,12 +216,14 @@ class TextProcessor {
         return callback(null, {
           orderData: {
             party_id: party.id,
+            location: extracted.location || null,
             order_items: orderItems,
           },
           extracted,
           party,
           summary: {
             customerName: party.name,
+            location: extracted.location,
             products: summaryProducts,
             totalQuantity: summaryProducts.reduce((sum, item) => sum + item.quantity, 0),
           },

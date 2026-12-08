@@ -100,7 +100,7 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', (req, res) => {
-  const { party_id, order_items } = req.body;
+  const { party_id, order_items, location } = req.body;
 
   const validationError = validateOrderItems(order_items);
   if (validationError) return res.status(400).json({ error: validationError });
@@ -108,7 +108,7 @@ router.post('/', (req, res) => {
   ensureProductsExist(order_items, (productErr) => {
     if (productErr) return res.status(400).json({ error: productErr.message });
 
-    const orderData = { party_id, order_items };
+    const orderData = { party_id, order_items, location: String(location || '').trim() || null };
     Order.create(orderData, (err, orderId) => {
       if (err) {
         console.error('Error creating order:', err);
@@ -133,7 +133,7 @@ router.post('/', (req, res) => {
 
 router.put('/:id', (req, res) => {
   const { id } = req.params;
-  const { party_id, order_items } = req.body;
+  const { party_id, order_items, location } = req.body;
 
   const validationError = validateOrderItems(order_items);
   if (validationError) return res.status(400).json({ error: validationError });
@@ -153,9 +153,9 @@ router.put('/:id', (req, res) => {
 
       db.run(
         `UPDATE orders
-         SET party_id = ?, order_items = ?, updated_at = CURRENT_TIMESTAMP
+         SET party_id = ?, order_items = ?, location = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
-        [party_id, JSON.stringify(order_items), id],
+        [party_id, JSON.stringify(order_items), String(location || '').trim() || null, id],
         function onUpdate(err) {
           if (err) {
             console.error('Error updating order:', err);

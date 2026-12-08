@@ -3,7 +3,7 @@ const fs = require('fs');
 const { AsyncLocalStorage } = require('async_hooks');
 const prisma = require('./prisma');
 const { translate } = require('./postgresDialect');
-const isNeon = Boolean(process.env.NEON_DATABASE_URL);
+const isNeon = process.env.DATABASE_MODE !== 'sqlite';
 
 const defaultDatabaseDir = path.join(__dirname, '../database');
 const configuredDatabasePath = process.env.DATABASE_PATH;
@@ -18,7 +18,7 @@ if (!isNeon && !fs.existsSync(databaseDir)) {
 const dbPath = configuredDatabasePath
   ? path.resolve(configuredDatabasePath)
   : path.join(databaseDir, 'orders.db');
-console.log(isNeon ? 'Database: Neon PostgreSQL' : `Database path: ${dbPath}`);
+console.log(isNeon ? 'Database: Supabase PostgreSQL' : `Database path: ${dbPath}`);
 
 const context = new AsyncLocalStorage();
 const queue = [];
@@ -141,6 +141,7 @@ const db = {
   all(sql, params, callback) { enqueue('all', sql, params, callback); return this; },
   serialize(callback) { return context.run(Symbol('transaction'), callback); },
   isNeon,
+  provider: isNeon ? 'supabase' : 'sqlite',
   prisma(operation) {
     return new Promise((resolve, reject) => {
       queue.push({
@@ -236,6 +237,7 @@ async function initializeDatabase() {
         order_number TEXT UNIQUE,
         order_date DATE DEFAULT CURRENT_DATE,
         order_items TEXT,
+        location TEXT,
         status TEXT DEFAULT 'New',
         source TEXT DEFAULT 'Manual',
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -414,6 +416,7 @@ async function initializeDatabase() {
     await ensureColumn('products', 'name_english', 'TEXT');
     await ensureColumn('orders', 'order_number', 'TEXT');
     await ensureColumn('orders', 'source', "TEXT DEFAULT 'Manual'");
+    await ensureColumn('orders', 'location', 'TEXT');
     await ensureColumn('orders', 'updated_at', 'DATETIME DEFAULT CURRENT_TIMESTAMP');
     await ensureColumn(
       'raw_material_stock',

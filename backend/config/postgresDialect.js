@@ -12,7 +12,18 @@ function translate(sql, params = []) {
     .replace(/(::date\s*=\s*)(\$\d+)(?!::date)/gi, '$1$2::date')
     .replace(/\bLIKE\b/gi, 'ILIKE');
 
-  return { sql: result, params };
+  // Express route parameters are strings, while PostgreSQL integer IDs require
+  // integer bind values. Keep this normalization limited to ID comparisons.
+  const normalizedParams = [...params];
+  for (const match of result.matchAll(/\b(?:\w+\.)?(?:id|[a-z_]+_id)\s*=\s*\$(\d+)/gi)) {
+    const index = Number(match[1]) - 1;
+    const value = normalizedParams[index];
+    if (typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value))) {
+      normalizedParams[index] = Number(value);
+    }
+  }
+
+  return { sql: result, params: normalizedParams };
 }
 
 module.exports = { translate };

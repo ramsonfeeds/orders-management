@@ -11,6 +11,12 @@ export async function exportElementAsImage(elementId, fileName) {
   clone.style.height = 'auto';
   clone.style.overflow = 'visible';
   clone.style.width = `${Math.max(element.scrollWidth, element.clientWidth)}px`;
+  clone.querySelectorAll('*').forEach((node) => {
+    node.style.maxHeight = 'none';
+    if (['auto', 'scroll', 'hidden'].includes(getComputedStyle(node).overflowY)) {
+      node.style.overflowY = 'visible';
+    }
+  });
 
   const tempWrapper = document.createElement('div');
   tempWrapper.style.position = 'fixed';

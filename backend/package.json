@@ -8,8 +8,7 @@
     "dev": "nodemon server.js",
     "postinstall": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/neon.prisma",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/neon.prisma",
-    "db:backup": "python scripts/backup-sqlite.py database/orders.db database/orders-backup.db",
-    "db:migrate:neon": "prisma migrate deploy --schema prisma/neon.prisma"
+    "db:migrate:supabase": "prisma migrate deploy --schema prisma/neon.prisma"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

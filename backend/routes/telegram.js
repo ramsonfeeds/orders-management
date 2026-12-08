@@ -1,5 +1,7 @@
 const express = require('express');
+const { createHmac, timingSafeEqual } = require('crypto');
 const router = express.Router();
+const publicRouter = express.Router();
 const TextProcessor = require('../utils/textProcessor');
 const Order = require('../models/Order');
 const Party = require('../models/Party');
@@ -7,25 +9,32 @@ const Product = require('../models/Product');
 
 // Check if Telegram bot should be initialized
 const token = process.env.TELEGRAM_BOT_TOKEN || '';
+const webhookBaseUrl = (process.env.TELEGRAM_WEBHOOK_BASE_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+const mode = webhookBaseUrl ? 'webhook' : process.env.TELEGRAM_POLLING_ENABLED === 'true' ? 'polling' : 'disabled';
+const webhookUrl = `${webhookBaseUrl}/api/telegram/webhook`;
+const webhookSecret = createHmac('sha256', process.env.JWT_SECRET || token)
+  .update('telegram-webhook')
+  .digest('hex');
+let bot;
 
 console.log('=== TELEGRAM BOT DEBUG ===');
 console.log('Token provided:', token ? 'Yes (length: ' + token.length + ')' : 'No');
 
-if (token && token.length > 30 && token.includes(':')) {
+if (token && token.length > 30 && token.includes(':') && mode !== 'disabled') {
   try {
     console.log('Attempting to initialize Telegram bot...');
     const TelegramBot = require('node-telegram-bot-api');
     
     // Configure bot with better error handling
-    const bot = new TelegramBot(token, {
-      polling: {
+    bot = new TelegramBot(token, {
+      polling: mode === 'polling' ? {
         interval: 1000,
-        autoStart: true,
+        autoStart: false,
         params: {
           timeout: 30,
           limit: 100
         }
-      },
+      } : false,
       request: {
         agentOptions: {
           keepAlive: true,
@@ -39,11 +48,9 @@ if (token && token.length > 30 && token.includes(':')) {
     // Debug events
     bot.on('polling_error', (error) => {
       console.error('❌ Telegram polling error:', error.code, error.message);
-      if (error.code === 'EFATAL') {
-        console.log('Reconnecting in 5 seconds...');
-        setTimeout(() => {
-          bot.startPolling();
-        }, 5000);
+      if (error.response?.statusCode === 409 || /409 Conflict/.test(error.message || '')) {
+        console.error('Another instance owns this bot token; stopping local polling.');
+        bot.stopPolling({ cancel: true }).catch((stopError) => console.error('Could not stop polling:', stopError.message));
       }
     });
     
@@ -64,7 +71,7 @@ if (token && token.length > 30 && token.includes(':')) {
     bot.onText(/\/start/, (msg) => {
       console.log('📩 Received /start command from:', msg.chat.id);
       const chatId = msg.chat.id;
-      const welcomeMessage = `🤖 *Welcome to Orders Management Bot!*\n\n*Available Commands:*\n/start - Start the bot\n/help - Show help\n/status - Check bot status\n/parties - List all parties\n/products - List all products\n/neworder - Create new order\n\n*How to create orders:*\nSimply send order messages like:\n\`Customer: ABC Traders\nProduct: Rice\nQuantity: 100 bags\`\n\nOr forward order messages from your groups!`;
+      const welcomeMessage = `🤖 *Welcome to Orders Management Bot!*\n\n*Available Commands:*\n/start - Start the bot\n/help - Show help\n/status - Check bot status\n/parties - List all parties\n/products - List all products\n/neworder - Create new order\n\n*How to create orders:*\nSimply send order messages like:\n\`Customer: ABC Traders\nLocation: Main Street\nProduct: Rice\nQuantity: 100 bags\`\n\nOr forward order messages from your groups!`;
       
       bot.sendMessage(chatId, welcomeMessage, { parse_mode: 'Markdown' })
         .then(() => console.log('✅ Sent welcome message'))
@@ -150,7 +157,7 @@ if (token && token.length > 30 && token.includes(':')) {
     // New order command
     bot.onText(/\/neworder/, (msg) => {
       const chatId = msg.chat.id;
-      const message = `📝 *Create New Order*\n\nSend your order in this format:\n\n\`Customer: Party Name\nProduct: Product Name\nQuantity: Number of bags\`\n\n*Example:*\n\`Customer: ABC Traders\nProduct: Rice\nQuantity: 100 bags\`\n\nUse /parties to see available parties\nUse /products to see available products`;
+      const message = `📝 *Create New Order*\n\nSend your order in this format:\n\n\`Customer: Party Name\nLocation: Shop location (optional)\nProduct: Product Name\nQuantity: Number of bags\`\n\n*Example:*\n\`Customer: ABC Traders\nLocation: Main Street\nProduct: Rice\nQuantity: 100 bags\`\n\nUse /parties to see available parties\nUse /products to see available products`;
       
       bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
     });
@@ -256,7 +263,7 @@ if (token && token.length > 30 && token.includes(':')) {
                 return;
               }
 
-              const successMessage = `✅ *Order Created Successfully!*\n\n📋 *Order Details:*\n• Order ID: ${orderId}\n• Customer: ${result.summary.customerName}\n• Product: ${result.summary.productName}\n• Quantity: ${result.summary.quantity} bags\n\n📅 Date: ${new Date().toLocaleDateString()}`;
+              const successMessage = `✅ *Order Created Successfully!*\n\n📋 *Order Details:*\n• Order ID: ${orderId}\n• Customer: ${result.summary.customerName}${result.summary.location ? ` (${result.summary.location})` : ''}\n• Products: ${result.summary.products.map((item) => `${item.name}: ${item.quantity} bags`).join(', ')}\n\n📅 Date: ${new Date().toLocaleDateString()}`;
               
               bot.sendMessage(chatId, successMessage, { parse_mode: 'Markdown' })
                 .then(() => {
@@ -280,9 +287,35 @@ if (token && token.length > 30 && token.includes(':')) {
     console.error('Stack trace:', error.stack);
   }
 } else {
-  console.log('❌ Invalid or missing Telegram token');
-  console.log('Make sure to add a valid token to your .env file:');
-  console.log('TELEGRAM_BOT_TOKEN=1234567890:ABCdefGHIjklMNOpqrsTUVwxyz');
+  console.log(token ? 'Telegram delivery disabled; set TELEGRAM_WEBHOOK_BASE_URL or TELEGRAM_POLLING_ENABLED=true.' : 'Telegram token not configured.');
+}
+
+publicRouter.post('/webhook', (req, res) => {
+  if (!bot || mode !== 'webhook') return res.sendStatus(503);
+  const received = req.get('X-Telegram-Bot-Api-Secret-Token') || '';
+  const expected = Buffer.from(webhookSecret);
+  const actual = Buffer.from(received);
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return res.sendStatus(403);
+  if (!req.body || !Number.isInteger(req.body.update_id)) return res.sendStatus(400);
+  try {
+    bot.processUpdate(req.body);
+    return res.sendStatus(200);
+  } catch (error) {
+    console.error('Telegram webhook update failed:', error);
+    return res.sendStatus(500);
+  }
+});
+
+async function start() {
+  if (!bot) return;
+  if (mode === 'webhook') {
+    if (!webhookBaseUrl.startsWith('https://')) throw new Error('Telegram webhook base URL must use HTTPS');
+    await bot.setWebHook(webhookUrl, { secret_token: webhookSecret, allowed_updates: ['message', 'callback_query'] });
+    console.log(`Telegram webhook active at ${webhookUrl}`);
+  } else if (mode === 'polling') {
+    await bot.startPolling();
+    console.log('Telegram polling active for local development');
+  }
 }
 
 // Webhook endpoint for manual order processing
@@ -298,3 +331,5 @@ router.post('/process-message', (req, res) => {
 });
 
 module.exports = router;
+module.exports.publicRouter = publicRouter;
+module.exports.start = start;

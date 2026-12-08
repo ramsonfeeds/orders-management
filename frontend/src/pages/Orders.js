@@ -56,7 +56,7 @@ const editableStatuses = ['New', 'Processing'];
 
 const getProductLabel = (product) => product?.name_tamil || product?.name || '';
 
-function Orders() {
+function Orders({ readOnly = false }) {
   const [orders, setOrders] = useState([]);
   const [parties, setParties] = useState([]);
   const [products, setProducts] = useState([]);
@@ -71,6 +71,7 @@ function Orders() {
   const [editingOrder, setEditingOrder] = useState(null);
   const [orderForm, setOrderForm] = useState({
     party_id: '',
+    location: '',
     order_items: [{ product_id: '', quantity: '' }],
   });
 
@@ -148,7 +149,7 @@ function Orders() {
 
   const openCreateDialog = () => {
     setEditingOrder(null);
-    setOrderForm({ party_id: '', order_items: [{ product_id: '', quantity: '' }] });
+    setOrderForm({ party_id: '', location: '', order_items: [{ product_id: '', quantity: '' }] });
     setOpenDialog(true);
   };
 
@@ -160,6 +161,7 @@ function Orders() {
     setEditingOrder(order);
     setOrderForm({
       party_id: String(order.party_id || ''),
+      location: order.location || '',
       order_items: items.length ? items : [{ product_id: '', quantity: '' }],
     });
     setOpenDialog(true);
@@ -202,12 +204,14 @@ function Orders() {
       if (editingOrder) {
         await api.updateOrder(editingOrder.id, {
           party_id: Number(orderForm.party_id),
+          location: orderForm.location.trim(),
           order_items: items,
         });
         showSnackbar('Order updated successfully');
       } else {
         await api.createOrder({
           party_id: Number(orderForm.party_id),
+          location: orderForm.location.trim(),
           order_items: items,
         });
         showSnackbar('Order created successfully');
@@ -275,9 +279,9 @@ function Orders() {
             Refresh
           </Button>
 
-          <Button variant="contained" startIcon={<AddIcon />} onClick={openCreateDialog}>
+          {!readOnly && <Button variant="contained" startIcon={<AddIcon />} onClick={openCreateDialog}>
             New Order
-          </Button>
+          </Button>}
         </Box>
       </Box>
 
@@ -293,7 +297,7 @@ function Orders() {
               <Card key={order.id}>
                 <CardContent>
                   <Typography variant="h6">
-                    #{order.id} - {order.party_name}
+                    {order.party_name}{order.location ? ` ${order.location}` : ''}
                   </Typography>
 
                   <Box display="flex" flexDirection="column" gap={0.5}>
@@ -396,7 +400,7 @@ function Orders() {
                 <TableCell align="right">Total Qty</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Date</TableCell>
-                <TableCell>Actions</TableCell>
+                {!readOnly && <TableCell>Actions</TableCell>}
               </TableRow>
             </TableHead>
 
@@ -407,7 +411,7 @@ function Orders() {
                 return (
                   <TableRow key={order.id}>
                     <TableCell>#{order.id}</TableCell>
-                    <TableCell>{order.party_name}</TableCell>
+                    <TableCell>{order.party_name}{order.location ? ` ${order.location}` : ''}</TableCell>
 
                     <TableCell>
                       {items.map((item, idx) => {
@@ -430,11 +434,11 @@ function Orders() {
                       {new Date(order.order_date || order.created_at).toLocaleDateString()}
                     </TableCell>
 
-                    <TableCell>
+                    {!readOnly && <TableCell>
                       <IconButton onClick={(e) => handleMenuOpen(e, order)}>
                         <MoreVertIcon />
                       </IconButton>
-                    </TableCell>
+                    </TableCell>}
                   </TableRow>
                 );
               })}
@@ -480,6 +484,14 @@ function Orders() {
                 ))}
               </Select>
             </FormControl>
+
+            <TextField
+              fullWidth
+              label="Location (optional)"
+              value={orderForm.location}
+              onChange={(e) => setOrderForm((prev) => ({ ...prev, location: e.target.value }))}
+              sx={{ mb: 2 }}
+            />
 
             {orderForm.order_items.map((item, index) => (
               <Card key={index} variant="outlined" sx={{ mb: 1 }}>

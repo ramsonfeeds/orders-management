@@ -13,7 +13,6 @@ import Products from './pages/Products';
 import FactoryStock from './pages/FactoryStock';
 import BagStock from './pages/BagStock';
 import Production from './pages/Production';
-import RawMaterialStock from './pages/RawMaterialStock';
 import Rate from './pages/Rate';
 import Wage from './pages/Wage';
 import Auth from './pages/Auth';
@@ -110,15 +109,14 @@ function App() {
         <Layout user={user} onLogout={handleLogout}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/orders" element={<Orders />} />
-            <Route path="/parties" element={<Parties />} />
-            <Route path="/products" element={<Products />} />
+            <Route path="/orders" element={<Orders readOnly={user.role === 'user'} />} />
+            {user.role === 'superadmin' && <Route path="/parties" element={<Parties />} />}
+            {user.role === 'superadmin' && <Route path="/products" element={<Products />} />}
             <Route path="/factory-stock" element={<FactoryStock />} />
             <Route path="/bag-stock" element={<BagStock />} />
-            <Route path="/production" element={<Production />} />
-            <Route path="/raw-materials" element={<RawMaterialStock />} />
-            <Route path="/rate" element={<Rate />} />
-            <Route path="/wage" element={<Wage />} />
+            {user.role !== 'user' && <Route path="/production" element={<Production />} />}
+            {user.role !== 'user' && <Route path="/rate" element={<Rate />} />}
+            {user.role !== 'user' && <Route path="/wage" element={<Wage />} />}
             {user?.role === 'superadmin' && <Route path="/users" element={<Users />} />}
           </Routes>
         </Layout>
