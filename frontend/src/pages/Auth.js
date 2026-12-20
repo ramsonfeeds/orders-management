@@ -9,6 +9,8 @@ import {
   Tabs,
   Tab,
   Alert,
+  Checkbox,
+  FormControlLabel,
 } from '@mui/material';
 import api from '../services/api';
 
@@ -17,6 +19,7 @@ function Auth({ onAuthenticated }) {
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [resetMessage, setResetMessage] = useState('');
 
   const isSignup = tab === 1;
@@ -32,7 +35,7 @@ function Auth({ onAuthenticated }) {
     try {
       const response = isSignup
         ? await api.signup({ name: form.name, email: form.email, password: form.password })
-        : await api.login({ email: form.email, password: form.password });
+        : await api.login({ email: form.email, password: form.password, remember });
 
       if (response.data.pending) {
         setResetMessage(response.data.message || 'Signup request submitted for approval.');
@@ -41,7 +44,9 @@ function Auth({ onAuthenticated }) {
         return;
       }
 
-      localStorage.setItem('auth_token', response.data.token);
+      localStorage.removeItem('auth_token');
+      sessionStorage.removeItem('auth_token');
+      (remember ? localStorage : sessionStorage).setItem('auth_token', response.data.token);
       onAuthenticated(response.data.user);
     } catch (err) {
       setError(err.response?.data?.error || 'Authentication failed');
@@ -102,6 +107,7 @@ function Auth({ onAuthenticated }) {
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
 
+          {!isSignup && <FormControlLabel control={<Checkbox checked={remember} onChange={(event) => setRemember(event.target.checked)} />} label="Keep me signed in for 30 days" sx={{ mb: 1 }} />}
           <Button fullWidth variant="contained" onClick={submit} disabled={loading}>
             {isSignup ? 'Create Account' : 'Login'}
           </Button>

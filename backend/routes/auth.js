@@ -6,11 +6,11 @@ const { authMiddleware, requireRoles, JWT_SECRET } = require('../middleware/auth
 
 const router = express.Router();
 
-function issueToken(user) {
+function issueToken(user, remember = false) {
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role, status: user.status },
     JWT_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: remember ? '30d' : '1d' }
   );
 }
 
@@ -71,7 +71,7 @@ router.post('/signup', async (req, res) => {
 });
 
 router.post('/login', (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, remember } = req.body;
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
@@ -87,7 +87,7 @@ router.post('/login', (req, res) => {
     const matched = await bcrypt.compare(password, row.password_hash);
     if (!matched) return res.status(401).json({ error: 'Invalid credentials' });
 
-    const token = issueToken(row);
+    const token = issueToken(row, remember === true);
     return res.json({
       token,
       user: {

@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
   Grid,
   IconButton,
   InputLabel,
@@ -30,6 +31,7 @@ import {
   Typography,
   Autocomplete,
   Chip,
+  Checkbox,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -38,7 +40,6 @@ import {
   MoreVert as MoreVertIcon,
   Refresh as RefreshIcon,
 } from '@mui/icons-material';
-import { Masonry } from '@mui/lab';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -66,6 +67,9 @@ function Orders({ readOnly = false }) {
 
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [selectedOrderIds, setSelectedOrderIds] = useState([]);
+  const [exportJson, setExportJson] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
 
   const [openDialog, setOpenDialog] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
@@ -146,6 +150,42 @@ function Orders({ readOnly = false }) {
   const newOrders = useMemo(() => {
     return filteredOrders.filter((order) => order.status === 'New');
   }, [filteredOrders]);
+
+  const visibleOrders = viewMode === 'card' ? newOrders : filteredOrders;
+  const selectedVisibleCount = visibleOrders.filter((order) => selectedOrderIds.includes(order.id)).length;
+  const toggleOrder = (id) => setSelectedOrderIds((ids) => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]);
+  const toggleVisibleOrders = () => setSelectedOrderIds((ids) => {
+    const visibleIds = visibleOrders.map((order) => order.id);
+    return selectedVisibleCount === visibleIds.length
+      ? ids.filter((id) => !visibleIds.includes(id))
+      : [...new Set([...ids, ...visibleIds])];
+  });
+  const prepareExport = () => {
+    const selected = orders.filter((order) => selectedOrderIds.includes(order.id));
+    const payload = {
+      format: 'orders-management-dispatch-draft',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      orders: selected.map((order) => ({
+        id: order.id,
+        orderDate: order.order_date || order.created_at,
+        partyName: order.party_name || '',
+        location: order.location || '',
+        items: parseItems(order).map((item) => {
+          const product = products.find((entry) => entry.id === Number(item.product_id));
+          return {
+            sourceProductId: Number(item.product_id),
+            productNameTamil: product?.name_tamil || product?.name || '',
+            productNameEnglish: product?.name_english || product?.name || '',
+            weightKg: product?.weight_per_bag_kg ?? null,
+            quantity: Number(item.quantity),
+          };
+        }),
+      })),
+    };
+    setExportJson(JSON.stringify(payload, null, 2));
+    setExportOpen(true);
+  };
 
   const openCreateDialog = () => {
     setEditingOrder(null);
@@ -266,6 +306,9 @@ function Orders({ readOnly = false }) {
         <Typography variant="h4">Orders Management</Typography>
 
         <Box display="flex" gap={1}>
+          <Button variant="contained" disabled={!selectedOrderIds.length} onClick={prepareExport}>
+            Export selected JSON ({selectedOrderIds.length})
+          </Button>
           <Button
             variant="outlined"
             onClick={() =>
@@ -287,15 +330,20 @@ function Orders({ readOnly = false }) {
 
       {loading && <LinearProgress sx={{ mb: 1 }} />}
 
+      {visibleOrders.length > 0 && (
+        <FormControlLabel control={<Checkbox checked={selectedVisibleCount === visibleOrders.length} indeterminate={selectedVisibleCount > 0 && selectedVisibleCount < visibleOrders.length} onChange={toggleVisibleOrders} />} label="Select visible orders" sx={{ mb: 1 }} />
+      )}
+
       {/* ✅ VIEW SWITCH */}
       {viewMode === 'card' ? (
-        <Masonry columns={{ xs: 1, sm: 2, md: 3, lg: 4 }} spacing={2}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
           {newOrders.map((order) => {
             const items = parseItems(order);
 
             return (
               <Card key={order.id}>
                 <CardContent>
+                  <Checkbox checked={selectedOrderIds.includes(order.id)} onChange={() => toggleOrder(order.id)} inputProps={{ 'aria-label': `Select order ${order.id}` }} />
                   <Typography variant="h6">
                     {order.party_name}{order.location ? ` ${order.location}` : ''}
                   </Typography>
@@ -324,7 +372,7 @@ function Orders({ readOnly = false }) {
               </Card>
             );
           })}
-        </Masonry>
+        </Box>
       ) : (
       <Box>
       <LocalizationProvider dateAdapter={AdapterDateFns}>
@@ -394,6 +442,7 @@ function Orders({ readOnly = false }) {
           <Table stickyHeader>
             <TableHead>
               <TableRow>
+                <TableCell padding="checkbox" />
                 <TableCell>Order #</TableCell>
                 <TableCell>Party</TableCell>
                 <TableCell>Products</TableCell>
@@ -410,6 +459,7 @@ function Orders({ readOnly = false }) {
 
                 return (
                   <TableRow key={order.id}>
+                    <TableCell padding="checkbox"><Checkbox checked={selectedOrderIds.includes(order.id)} onChange={() => toggleOrder(order.id)} inputProps={{ 'aria-label': `Select order ${order.id}` }} /></TableCell>
                     <TableCell>#{order.id}</TableCell>
                     <TableCell>{order.party_name}{order.location ? ` ${order.location}` : ''}</TableCell>
 
@@ -468,6 +518,20 @@ function Orders({ readOnly = false }) {
       </Menu>
       </Box>  
       )}
+    <Dialog open={exportOpen} onClose={() => setExportOpen(false)} fullWidth maxWidth="md">
+      <DialogTitle>Selected orders JSON</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" sx={{ mb: 1 }}>Copy this JSON, then use Import orders JSON in Loading. Review products, quantities, factory, and date before saving.</Typography>
+        <TextField multiline fullWidth minRows={10} maxRows={20} value={exportJson} inputProps={{ readOnly: true, 'aria-label': 'Selected orders JSON' }} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setExportOpen(false)}>Close</Button>
+        <Button onClick={async () => {
+          try { await navigator.clipboard.writeText(exportJson); showSnackbar('JSON copied'); }
+          catch { showSnackbar('Select the text and copy it manually', 'warning'); }
+        }}>Copy JSON</Button>
+      </DialogActions>
+    </Dialog>
     <Dialog open={openDialog} onClose={() => setOpenDialog(false)} fullWidth maxWidth="md">
         <DialogTitle>{editingOrder ? 'Edit Order' : 'Create New Order'}</DialogTitle>
         <DialogContent>

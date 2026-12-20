@@ -8,7 +8,7 @@ const API_BASE_URL =
     : (configuredApiUrl || 'http://localhost:5000/api');
 
 axios.interceptors.request.use((config) => {
-  const token = localStorage.getItem('auth_token');
+  const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

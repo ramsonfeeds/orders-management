@@ -1,7 +1,7 @@
 // frontend/src/App.js
 import React from 'react';
 import { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import { Box, CircularProgress } from '@mui/material';
@@ -65,7 +65,7 @@ function App() {
   const [user, setUser] = useState(null);
 
   useEffect(() => {
-    const token = localStorage.getItem('auth_token');
+    const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
     if (!token) {
       setAuthChecked(true);
       return;
@@ -75,6 +75,7 @@ function App() {
       .then((response) => setUser(response.data.user))
       .catch(() => {
         localStorage.removeItem('auth_token');
+        sessionStorage.removeItem('auth_token');
         setUser(null);
       })
       .finally(() => setAuthChecked(true));
@@ -92,13 +93,17 @@ function App() {
     return (
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        <Auth onAuthenticated={setUser} />
+        <Auth onAuthenticated={(authenticatedUser) => {
+          window.history.replaceState(null, '', '/');
+          setUser(authenticatedUser);
+        }} />
       </ThemeProvider>
     );
   }
 
   const handleLogout = () => {
     localStorage.removeItem('auth_token');
+    sessionStorage.removeItem('auth_token');
     setUser(null);
   };
 
@@ -118,6 +123,7 @@ function App() {
             {user.role !== 'user' && <Route path="/rate" element={<Rate />} />}
             {user.role !== 'user' && <Route path="/wage" element={<Wage />} />}
             {user?.role === 'superadmin' && <Route path="/users" element={<Users />} />}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>
       </Router>
